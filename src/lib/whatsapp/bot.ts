@@ -266,12 +266,10 @@ export async function handleMessage(msg: Incoming): Promise<void> {
       return;
     }
     if (GREETING.test(said)) {
-      if (s.state === "PENDING" && s.data.services?.length) {
-        // Mid-booking "hi": show where we are instead of re-reading the request.
-        await sendSuggestion(msg.from, s.data, "Here's what I have so far. Tap *Book this* or tell me what to change:");
-      } else {
-        await send(msg.from, { type: "text", text: welcome(msg.name || "there") });
-      }
+      // "Hi" always starts fresh: forget any unfinished request.
+      s.state = "IDLE";
+      s.data = {};
+      await send(msg.from, { type: "text", text: welcome(msg.name || "there") });
       return;
     }
 
