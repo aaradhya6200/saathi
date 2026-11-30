@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { aiConfigured, recommendHelpers, transcribe, understand } from "@/lib/ai";
+import { AiError, aiConfigured, recommendHelpers, transcribe, understand } from "@/lib/ai";
 import { clientIp, rateLimited } from "@/lib/rateLimit";
 
 export const maxDuration = 30;
@@ -38,7 +38,11 @@ export async function POST(req: Request) {
     }
   } catch (err) {
     console.error("AI transcription error", err);
-    return NextResponse.json({ error: "We couldn’t hear that clearly. Please try again or type it." }, { status: 502 });
+    const busy = err instanceof AiError && err.status === 429;
+    return NextResponse.json(
+      { error: busy ? "Lots of people are asking right now. Please try again in a few seconds." : "We couldn’t hear that clearly. Please try again or type it." },
+      { status: busy ? 503 : 502 },
+    );
   }
 
   if (!text) return NextResponse.json({ error: "Tell us what you need, by typing or with the mic." }, { status: 400 });
@@ -54,6 +58,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ...suggestion, helpers });
   } catch (err) {
     console.error("AI suggestion error", err);
-    return NextResponse.json({ heard: text, error: "We couldn’t work that out. Please try saying it another way." }, { status: 502 });
+    const busy = err instanceof AiError && err.status === 429;
+    return NextResponse.json(
+      { heard: text, error: busy ? "Lots of people are asking right now. Please try again in a few seconds." : "We couldn’t work that out. Please try saying it another way." },
+      { status: busy ? 503 : 502 },
+    );
   }
 }

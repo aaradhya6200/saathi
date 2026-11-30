@@ -10,7 +10,7 @@ frontend:
         - npm ci
     build:
       commands:
-        - env | grep -E '^(DATABASE_URL|DATABASE_URL_UNPOOLED|ADMIN_PASSWORD|SESSION_SECRET|NOTIFY_WEBHOOK_URL|AI_API_KEY|AI_BASE_URL|AI_MODEL|AI_STT_MODEL)=' >> .env.production
+        - env | grep -E '^(DATABASE_URL|DATABASE_URL_UNPOOLED|ADMIN_PASSWORD|SESSION_SECRET|NOTIFY_WEBHOOK_URL|AI_API_KEY|AI_BASE_URL|AI_MODEL|AI_FALLBACK_MODEL|AI_STT_MODEL)=' >> .env.production
         - npx prisma migrate deploy
         - npm run build
   artifacts:

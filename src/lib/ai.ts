@@ -4,12 +4,17 @@ import { db } from "./db";
 import { SERVICES, SERVICE_IDS, type ServiceId } from "./services";
 
 // Open-source models through any OpenAI-compatible endpoint.
-// Default: Groq (free tier) running Whisper for speech and Llama for understanding.
+// Default: Groq (free tier) running Whisper for speech and gpt-oss (open-weight) for understanding.
 // To switch, change AI_BASE_URL / AI_MODEL, e.g. OpenRouter, Together, or a local Ollama.
 const BASE_URL = (process.env.AI_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, "");
 const API_KEY = process.env.AI_API_KEY || "";
-const CHAT_MODEL = process.env.AI_MODEL || "llama-3.3-70b-versatile";
+const CHAT_MODEL = process.env.AI_MODEL || "openai/gpt-oss-120b";
+const FALLBACK_MODEL = process.env.AI_FALLBACK_MODEL || "openai/gpt-oss-20b";
 const STT_MODEL = process.env.AI_STT_MODEL || "whisper-large-v3";
+
+export class AiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
 
 export const aiConfigured = () => Boolean(API_KEY);
 
@@ -25,7 +30,7 @@ export async function transcribe(audio: Blob, filename: string): Promise<string>
   form.append("prompt", "Hindi, Hinglish, Telugu, Tamil, Kannada, Marathi, Bengali or English. Ghar ki safai, bathroom, car wash, doctor, dawai.");
 
   const res = await fetch(`${BASE_URL}/audio/transcriptions`, { method: "POST", headers: headers(), body: form });
-  if (!res.ok) throw new Error(`Transcription failed (${res.status}): ${await res.text()}`);
+  if (!res.ok) throw new AiError(res.status, `Transcription failed (${res.status}): ${await res.text()}`);
   const json = (await res.json()) as { text?: string };
   return (json.text ?? "").trim();
 }
@@ -74,6 +79,13 @@ export type Suggestion = {
 /** Text in any language → services, timing and booking details. */
 export async function understand(text: string): Promise<Omit<Suggestion, "helpers">> {
   const now = nowInIndia();
+  // A ready-made calendar so the model never has to count weekdays itself.
+  const calendar = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(now.date + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + i);
+    const day = d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+    return `- ${d.toISOString().slice(0, 10)} ${day}${i === 0 ? " (today)" : i === 1 ? " (tomorrow)" : ""}`;
+  }).join("\n");
   const catalog = SERVICE_IDS.map((id) => `- ${id}: ${SERVICES[id].label} (usually ${SERVICES[id].hours} h)`).join("\n");
 
   const system = `You are Saathi's booking assistant in Hyderabad, India. Saathi sends a verified helper by the hour (2-hour minimum, up to 10 hours).
@@ -81,19 +93,23 @@ The customer speaks or types in any language (Hindi, Hinglish, Telugu, Tamil, En
 
 Right now in India it is ${now.weekday}, ${now.date}, ${now.time}.
 
+Calendar (always take dates from here; "this Sunday" / "Sunday ko" = the first Sunday in this list, "next Sunday" = the second):
+${calendar}
+
 Services (use only these ids):
 ${catalog}
 
 Timing rules:
 - "aaj" = today, "kal" usually = tomorrow, "parson" = day after tomorrow.
 - "subah" (morning) → 09:00, "dopahar" (afternoon) → 13:00, "shaam" (evening) → 17:00, "raat" (night) → 19:00, unless a clock time is given.
+- If no day is given, use today if there is still time, else tomorrow. If no time is given, use 10:00.
 - Never suggest a time in the past. If today's time has passed or is less than 1 hour away, pick the next practical slot and say why in timingNote.
 - hours: sum the usual hours of the chosen services, at least 2, at most 10, adjusted if the customer says how long.
 - For vague cleaning requests ("saaf safai"), suggest HOUSE_CLEANING and add BATHROOM_CLEANING / KITCHEN_CLEANING only if mentioned or clearly implied.
 
 Reply with JSON only, in this shape:
 {"language": "<customer's language>",
- "reply": "<one or two friendly sentences in the customer's own language and script, confirming what you understood and the suggested time>",
+ "reply": "<one or two friendly sentences in the customer's language, written in the SAME script they used (Hinglish in Latin letters stays in Latin letters; Telugu script stays Telugu). Say what you understood and SUGGEST the time, e.g. 'Aaj raat 7 baje ghar ki safai ke liye ek Saathi bhej sakte hain. Neeche details check karke booking bhejiye.' Never say the booking is confirmed or done: the customer still has to send it and we confirm on WhatsApp. Use 12-hour times like 7 baje / 7 PM, not 19:00.>",
  "summary": "<one short English sentence for our team>",
  "services": [{"id": "<SERVICE_ID>", "reason": "<short English reason>"}],
  "date": "YYYY-MM-DD", "startTime": "HH:MM", "hours": <number>,
@@ -102,22 +118,34 @@ Reply with JSON only, in this shape:
  "forWhom": "<who the help is for if mentioned, else null>",
  "tasks": "<clear English task list for the helper>"}`;
 
-  const res = await fetch(`${BASE_URL}/chat/completions`, {
-    method: "POST",
-    headers: { ...headers(), "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: CHAT_MODEL,
-      temperature: 0.2,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: text },
-      ],
-    }),
-  });
-  if (!res.ok) throw new Error(`AI request failed (${res.status}): ${await res.text()}`);
-  const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const raw = JSON.parse(json.choices?.[0]?.message?.content ?? "{}");
+  // Try the main model; if it's rate-limited or returns bad JSON, try the fallback model.
+  let raw: unknown;
+  let lastError: unknown;
+  for (const model of [...new Set([CHAT_MODEL, FALLBACK_MODEL])]) {
+    try {
+      const res = await fetch(`${BASE_URL}/chat/completions`, {
+        method: "POST",
+        headers: { ...headers(), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: text },
+          ],
+        }),
+      });
+      if (!res.ok) throw new AiError(res.status, `AI request failed (${model}, ${res.status}): ${await res.text()}`);
+      const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      raw = JSON.parse(json.choices?.[0]?.message?.content ?? "");
+      break;
+    } catch (err) {
+      lastError = err;
+      if (err instanceof AiError && err.status !== 429 && err.status < 500) throw err; // bad key etc.: no point retrying
+    }
+  }
+  if (raw === undefined) throw lastError;
   const out = aiSchema.parse(raw);
 
   // Keep only real services, without duplicates.
