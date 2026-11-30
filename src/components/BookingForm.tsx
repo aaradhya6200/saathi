@@ -11,7 +11,9 @@ function tomorrow() {
   return d.toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
 }
 
-export function BookingForm({ initialPlan }: { initialPlan: PlanId }) {
+export type BookingPrefill = Partial<Record<"date" | "startTime" | "hours" | "tasks" | "area" | "forWhom", string>>;
+
+export function BookingForm({ initialPlan, prefill = {} }: { initialPlan: PlanId; prefill?: BookingPrefill }) {
   const [form, setForm] = useState({
     customerName: "",
     customerPhone: "",
@@ -23,6 +25,7 @@ export function BookingForm({ initialPlan }: { initialPlan: PlanId }) {
     startTime: "10:00",
     tasks: "",
     website: "",
+    ...prefill,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -92,7 +95,7 @@ export function BookingForm({ initialPlan }: { initialPlan: PlanId }) {
       <div className="f">
         <label htmlFor="hours">Hours</label>
         <select id="hours" value={form.hours} onChange={set("hours")}>
-          {[2, 2.5, 3, 4, 5, 6, 8].map((h) => <option key={h} value={h}>{h} hours</option>)}
+          {[...new Set([2, 2.5, 3, 4, 5, 6, 8, +form.hours])].sort((a, b) => a - b).map((h) => <option key={h} value={h}>{h} hours</option>)}
         </select>
         {err("hours")}
       </div>

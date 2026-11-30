@@ -21,6 +21,11 @@ Website and operations dashboard for Saathi: book a verified helper by the hour.
 - Input validation, spam honeypot, per-IP rate limits, signed admin session cookie
 - Optional webhook notification (Slack/Discord/Zapier) for every new booking and application
 
+**AI assistant** (home page and `/book`)
+- Tap the mic or type in any language ("aaj raat ko saaf safai karwana hai"). Whisper turns speech into text, Llama works out the services, date, time and hours, and the app ranks the best active helpers (area, language, experience, availability, free that day).
+- `POST /api/ai/suggest`, code in `src/lib/ai.ts`. The services it can suggest are in `src/lib/services.ts`.
+- Uses open-source models through any OpenAI-compatible endpoint (Groq by default; OpenRouter, Together or a local Ollama also work). Only the request text is sent, never phone numbers.
+
 Prices live in one place: `src/lib/pricing.ts`.
 
 ## Run it on your computer
@@ -48,6 +53,8 @@ Browse the raw database with `npm run db:studio`.
 | `ADMIN_PASSWORD` | Admin login password. **Change it.** |
 | `SESSION_SECRET` | Long random string for signing logins: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `NOTIFY_WEBHOOK_URL` | Optional. Slack or Discord incoming-webhook URL to get pinged for each booking |
+| `AI_API_KEY` | Turns on the AI assistant (mic + text box). Free key from https://console.groq.com/keys |
+| `AI_BASE_URL`, `AI_MODEL`, `AI_STT_MODEL` | Optional. Any OpenAI-compatible endpoint and open-source models. Defaults: Groq, `llama-3.3-70b-versatile`, `whisper-large-v3` |
 
 ## Hosting on AWS Amplify (recommended: same AWS region as the Neon database)
 

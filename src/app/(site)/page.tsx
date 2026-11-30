@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AiAssistant } from "@/components/AiAssistant";
 import { HeroMap } from "@/components/HeroMap";
 import { PriceEstimator } from "@/components/PriceEstimator";
 import { HELPER_RATE, PLANS, inr } from "@/lib/pricing";
@@ -56,6 +57,17 @@ export default function Home() {
       </header>
 
       <main>
+        <section className="band" id="ask">
+          <div className="wrap">
+            <div className="head">
+              <span className="eyebrow">Just say it</span>
+              <h2>Tell us what you need, in any language</h2>
+              <p className="lead">Tap the mic and say something like “aaj raat ko saaf safai karwana hai”. We suggest the service, a time and the best Saathi near you.</p>
+            </div>
+            <AiAssistant />
+          </div>
+        </section>
+
         <section className="band" id="how">
           <div className="wrap">
             <div className="head">
