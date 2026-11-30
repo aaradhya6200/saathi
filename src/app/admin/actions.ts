@@ -8,6 +8,13 @@ import { HELPER_STATUSES, STATUSES, STATUS_LABEL, type Status } from "@/lib/book
 import { timeCharge, inr, type PlanId } from "@/lib/pricing";
 import { rateLimited } from "@/lib/rateLimit";
 import { isServiceId } from "@/lib/services";
+import { trySend, waIdFromPhone } from "@/lib/whatsapp/api";
+
+/** Send a booking update to the customer on WhatsApp too (best effort, never blocks the admin). */
+async function tellCustomer(bookingId: string, message: string) {
+  const b = await db.booking.findUnique({ where: { id: bookingId }, select: { code: true, customerPhone: true } });
+  if (b) await trySend(waIdFromPhone(b.customerPhone), { type: "text", text: `🔔 *Saathi update* (${b.code})\n\n${message}` });
+}
 
 // ---------- Login ----------
 
@@ -39,10 +46,9 @@ export async function setBookingStatus(id: string, formData: FormData) {
   await requireAdmin();
   const status = String(formData.get("status")) as Status;
   if (!STATUSES.includes(status) || status === "COMPLETED") return; // completing goes through completeBooking
-  await db.booking.update({
-    where: { id },
-    data: { status, events: { create: { message: STATUS_MESSAGE[status] ?? `Status: ${STATUS_LABEL[status]}.` } } },
-  });
+  const message = STATUS_MESSAGE[status] ?? `Status: ${STATUS_LABEL[status]}.`;
+  await db.booking.update({ where: { id }, data: { status, events: { create: { message } } } });
+  await tellCustomer(id, message);
   revalidatePath(`/admin/bookings/${id}`);
 }
 
@@ -54,13 +60,9 @@ export async function assignHelper(id: string, formData: FormData) {
   } else {
     const helper = await db.helper.findFirst({ where: { id: helperId, status: "ACTIVE" } });
     if (!helper) return;
-    await db.booking.update({
-      where: { id },
-      data: {
-        helperId,
-        events: { create: { message: `${helper.name} will be your Saathi${helper.verified ? " (police verified)" : ""}.` } },
-      },
-    });
+    const message = `${helper.name} will be your Saathi${helper.verified ? " (police verified)" : ""}.`;
+    await db.booking.update({ where: { id }, data: { helperId, events: { create: { message } } } });
+    await tellCustomer(id, message);
   }
   revalidatePath(`/admin/bookings/${id}`);
 }
@@ -70,6 +72,7 @@ export async function addUpdate(id: string, formData: FormData) {
   const message = String(formData.get("message") ?? "").trim().slice(0, 500);
   if (!message) return;
   await db.bookingEvent.create({ data: { bookingId: id, message } });
+  await tellCustomer(id, message);
   revalidatePath(`/admin/bookings/${id}`);
 }
 
@@ -83,6 +86,7 @@ export async function completeBooking(id: string, formData: FormData) {
 
   const booking = await db.booking.findUniqueOrThrow({ where: { id } });
   const charge = timeCharge(booking.plan as PlanId, minutesUsed);
+  const doneMessage = `Booking completed. ${Math.floor(minutesUsed / 60)} h ${minutesUsed % 60} m used. Total ${inr(charge + purchases)} (${inr(charge)} time + ${inr(purchases)} purchases). Please pay by UPI. Thank you! 🙏`;
   await db.booking.update({
     where: { id },
     data: {
@@ -90,13 +94,10 @@ export async function completeBooking(id: string, formData: FormData) {
       minutesUsed,
       purchases,
       timeCharge: charge,
-      events: {
-        create: {
-          message: `Booking completed. ${Math.floor(minutesUsed / 60)} h ${minutesUsed % 60} m used. Total ${inr(charge + purchases)} (${inr(charge)} time + ${inr(purchases)} purchases).`,
-        },
-      },
+      events: { create: { message: doneMessage } },
     },
   });
+  await tellCustomer(id, doneMessage);
   revalidatePath(`/admin/bookings/${id}`);
 }
 

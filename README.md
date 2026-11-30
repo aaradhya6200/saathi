@@ -26,6 +26,13 @@ Website and operations dashboard for Saathi: book a verified helper by the hour.
 - `POST /api/ai/suggest`, code in `src/lib/ai.ts`. The services it can suggest are in `src/lib/services.ts`.
 - Uses open-source models through any OpenAI-compatible endpoint (Groq by default; OpenRouter, Together or a local Ollama also work). Only the request text is sent, never phone numbers.
 
+**WhatsApp booking bot** (`/api/whatsapp`)
+- Customers message the Saathi WhatsApp number in any language, by text or voice note. The bot suggests services, time and a Saathi with buttons (Book / Change time / Change details), asks for the address or a 📍 location, books, and replies with the Saathi's name, work types and a tracking link.
+- Updates posted in the admin (helper assigned, status, completed bill) are also sent to the customer on WhatsApp.
+- Code: `src/lib/whatsapp/` (Meta API, conversation memory, flow). Conversation memory is the `WaSession` table.
+- Setup: Meta app with the WhatsApp product → set the `WHATSAPP_*` variables → in Meta, Webhook URL `https://<site>/api/whatsapp`, Verify token = `WHATSAPP_VERIFY_TOKEN`, subscribe to **messages**.
+- Local test without Meta: `WHATSAPP_DRY_RUN=1 npm run dev`, then POST WhatsApp-shaped JSON to `/api/whatsapp`; the replies come back in the response instead of being sent.
+
 Prices live in one place: `src/lib/pricing.ts`.
 
 ## Run it on your computer
@@ -54,6 +61,8 @@ Browse the raw database with `npm run db:studio`.
 | `SESSION_SECRET` | Long random string for signing logins: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `NOTIFY_WEBHOOK_URL` | Optional. Slack or Discord incoming-webhook URL to get pinged for each booking |
 | `AI_API_KEY` | Turns on the AI assistant (mic + text box). Free key from https://console.groq.com/keys |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | WhatsApp booking bot (Meta Cloud API). See above |
+| `SITE_URL` | Optional. Your site's address, for tracking links in WhatsApp replies |
 | `AI_BASE_URL`, `AI_MODEL`, `AI_FALLBACK_MODEL`, `AI_STT_MODEL` | Optional. Any OpenAI-compatible endpoint and open-source models. Defaults: Groq, `openai/gpt-oss-120b`, `openai/gpt-oss-20b` (used when the main model is busy), `whisper-large-v3` |
 
 ## Hosting on AWS Amplify (recommended: same AWS region as the Neon database)

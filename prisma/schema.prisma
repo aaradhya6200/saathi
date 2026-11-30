@@ -81,3 +81,12 @@ model Helper {
   verified     Boolean   @default(false)     // police verification done
   bookings     Booking[]
 }
+
+// WhatsApp booking bot: where each customer is in the conversation.
+model WaSession {
+  waId          String   @id // customer's WhatsApp number, e.g. 919876543210
+  state         String   @default("IDLE") // IDLE | PENDING | AWAITING_ADDRESS | AWAITING_FLAT
+  data          String   @default("{}") // JSON: the suggestion being booked, address so far
+  lastMessageId String? // to ignore WhatsApp's duplicate deliveries
+  updatedAt     DateTime @updatedAt
+}
