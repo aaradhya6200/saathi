@@ -76,6 +76,15 @@ export type Suggestion = {
   helpers: HelperPick[];
 };
 
+// Words that always mean a service (Latin and Devanagari script).
+const KEYWORD_SERVICES: [ServiceId, RegExp, string][] = [
+  ["MEDICINES_DOCTOR", /hospital|clinic|apollo|yashoda|kims|doctor|dr\.|check-?up|report|scan|x-?ray|blood test|medicine|dawai|dawa|pharmacy|अस्पताल|डॉक्टर|दवा|रिपोर्ट/i, "Hospital, doctor or medicines mentioned"],
+  ["PAPERWORK", /\bbank\b|pension|\batm\b|cash nikal|bill pay|bijli (ka )?bill|electricity bill|post office|passport|aadhaar|aadhar|बैंक|पेंशन/i, "Bank, bills or paperwork mentioned"],
+  ["RATION_GROCERY", /ration|sabzi|sabji|\bmandi\b|grocery|groceries|kirana|vegetable|राशन|सब्ज़ी|सब्जी|मंडी/i, "Groceries mentioned"],
+  ["OUTING", /temple|mandir|gurudwara|church|masjid|मंदिर/i, "Temple or outing mentioned"],
+  ["CAR_CLEANING", /car (wash|clean)|car dhul|गाड़ी धो/i, "Car cleaning mentioned"],
+];
+
 /** Text in any language → services, timing and booking details. */
 export async function understand(text: string): Promise<Omit<Suggestion, "helpers">> {
   const now = nowInIndia();
@@ -161,6 +170,13 @@ Reply with JSON only, in this shape:
       SERVICE_IDS.includes(s.id as ServiceId) && all.findIndex((x) => x.id === s.id) === i)
     .map((s) => ({ ...s, label: SERVICES[s.id].label }));
 
+  // Safety net: obvious keywords always add their service, whatever the model chose.
+  for (const [id, re, reason] of KEYWORD_SERVICES) {
+    if (re.test(text) && !services.some((x) => x.id === id)) services.push({ id, reason, label: SERVICES[id].label });
+  }
+  // Long multi-stop jobs need enough time: at least the longest single service.
+  const minHours = Math.max(2, ...services.map((x) => SERVICES[x.id].hours));
+
   // Guard against a date/time in the past.
   let { date, startTime, timingNote } = out;
   // Earliest slot: an hour from now, rounded up to the next half hour (India time).
@@ -179,7 +195,7 @@ Reply with JSON only, in this shape:
     services,
     date,
     startTime,
-    hours: Math.min(10, Math.max(2, Math.round(out.hours * 2) / 2)),
+    hours: Math.min(10, Math.max(minHours, Math.round(out.hours * 2) / 2)),
     timingNote,
     area: out.area?.trim() || null,
     forWhom: out.forWhom?.trim() || null,
