@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { postJson } from "@/lib/postJson";
+import { SERVICE_GROUPS, SERVICE_IDS, SERVICES, type ServiceId } from "@/lib/services";
 
 export function HelperForm() {
   const [form, setForm] = useState({
@@ -14,6 +15,8 @@ export function HelperForm() {
     about: "",
     website: "",
   });
+  const [skills, setSkills] = useState<ServiceId[]>([]);
+  const toggle = (id: ServiceId) => setSkills((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,7 +29,7 @@ export function HelperForm() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await postJson("/api/helpers", form);
+    const res = await postJson("/api/helpers", { ...form, skills });
     setBusy(false);
     if (res.ok) {
       setSent(true);
@@ -66,6 +69,23 @@ export function HelperForm() {
       </div>
       <div className="f" style={{ alignContent: "end" }}>
         <label className="check"><input type="checkbox" id="hasBike" checked={form.hasBike} onChange={(e) => setForm({ ...form, hasBike: e.target.checked })} /> I have a two-wheeler and licence</label>
+      </div>
+      <div className="f full">
+        <label>What work can you do? <span className="muted" style={{ fontWeight: 400 }}>(pick all that apply)</span></label>
+        <div className="svc-pick">
+          {SERVICE_GROUPS.map((g) => (
+            <div key={g} className="svc-group">
+              <span className="svc-group-name">{g}</span>
+              <div className="ai-chips">
+                {SERVICE_IDS.filter((id) => SERVICES[id].group === g).map((id) => (
+                  <button key={id} type="button" className={`chip${skills.includes(id) ? " on" : ""}`} aria-pressed={skills.includes(id)} onClick={() => toggle(id)}>
+                    {skills.includes(id) ? "✓ " : ""}{SERVICES[id].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
       <div className="f full"><label htmlFor="about">Tell us about yourself</label><textarea id="about" value={form.about} onChange={set("about")} placeholder="Past work, experience helping elderly people, anything else." /></div>
       <div className="hp" aria-hidden="true"><label htmlFor="website">Website</label><input id="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={set("website")} /></div>

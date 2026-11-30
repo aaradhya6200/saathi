@@ -24,6 +24,9 @@ model Booking {
   customerPhone String   // digits only, 10-digit Indian mobile
   forWhom       String
   area          String
+  address       String   @default("") // house/flat, street, landmark
+  lat           Float?   // optional pin from "use my current location"
+  lng           Float?
   city          String   @default("Hyderabad")
 
   plan          String   // PAYG | CARE | BIZ   (see src/lib/pricing.ts)
@@ -31,6 +34,7 @@ model Booking {
   startTime     String   // "HH:MM"
   hours         Float    // hours requested
   tasks         String
+  services      String   @default("") // comma-separated ids from src/lib/services.ts
 
   status        String   @default("REQUESTED") // REQUESTED | CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED
 
@@ -71,6 +75,7 @@ model Helper {
   hasBike      Boolean   @default(false)
   availability String
   about        String    @default("")
+  skills       String    @default("") // comma-separated service ids this helper does
 
   status       String    @default("APPLIED") // APPLIED | INTERVIEW | ACTIVE | REJECTED
   verified     Boolean   @default(false)     // police verification done

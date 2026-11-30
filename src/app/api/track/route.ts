@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { trackSchema, fieldErrors } from "@/lib/validation";
 import { clientIp, rateLimited } from "@/lib/rateLimit";
+import { parseServices, serviceGroups, serviceLabels } from "@/lib/services";
 
 // POST /api/track — look up a booking by code + the phone number used to book.
 // Both are required so codes alone can't be guessed to read someone's booking.
@@ -26,12 +27,16 @@ export async function POST(req: Request) {
     status: b.status,
     forWhom: b.forWhom,
     area: b.area,
+    address: b.address,
+    services: serviceLabels(parseServices(b.services)),
     date: b.date.toISOString().slice(0, 10),
     startTime: b.startTime,
     hours: b.hours,
     plan: b.plan,
     tasks: b.tasks,
-    helper: b.helper ? { name: b.helper.name, verified: b.helper.verified } : null,
+    helper: b.helper
+      ? { name: b.helper.name, verified: b.helper.verified, workTypes: serviceGroups(parseServices(b.helper.skills)), languages: b.helper.languages }
+      : null,
     bill:
       b.status === "COMPLETED"
         ? { minutesUsed: b.minutesUsed, timeCharge: b.timeCharge, purchases: b.purchases, paid: b.paid }

@@ -7,6 +7,7 @@ import { checkPassword, endSession, requireAdmin, startSession } from "@/lib/aut
 import { HELPER_STATUSES, STATUSES, STATUS_LABEL, type Status } from "@/lib/booking";
 import { timeCharge, inr, type PlanId } from "@/lib/pricing";
 import { rateLimited } from "@/lib/rateLimit";
+import { isServiceId } from "@/lib/services";
 
 // ---------- Login ----------
 
@@ -122,6 +123,13 @@ export async function setHelperStatus(id: string, formData: FormData) {
   const status = String(formData.get("status"));
   if (!(HELPER_STATUSES as readonly string[]).includes(status)) return;
   await db.helper.update({ where: { id }, data: { status } });
+  revalidatePath("/admin/helpers");
+}
+
+export async function setHelperSkills(id: string, formData: FormData) {
+  await requireAdmin();
+  const skills = formData.getAll("skills").map(String).filter(isServiceId);
+  await db.helper.update({ where: { id }, data: { skills: [...new Set(skills)].join(",") } });
   revalidatePath("/admin/helpers");
 }
 

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { STATUSES, STATUS_LABEL, type Status } from "@/lib/booking";
 import { estimate, formatDay, inr, PLANS, type PlanId } from "@/lib/pricing";
+import { parseServices, serviceGroups, serviceLabels } from "@/lib/services";
 import { addUpdate, assignHelper, completeBooking, saveNotes, setBookingStatus, setPaid } from "../../../actions";
 
 export default async function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -34,10 +35,18 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
             <dl className="kv">
               <dt>Customer</dt><dd>{b.customerName} · <a href={`tel:+91${b.customerPhone}`}>{b.customerPhone}</a> · <a href={`https://wa.me/91${b.customerPhone}`} target="_blank" rel="noopener">WhatsApp</a></dd>
               <dt>For</dt><dd>{b.forWhom}</dd>
-              <dt>Area</dt><dd>{b.area}, {b.city}</dd>
+              <dt>Help</dt><dd>{serviceLabels(parseServices(b.services)).join(", ") || "Not specified"}</dd>
+              <dt>Address</dt>
+              <dd>
+                {b.address ? `${b.address}, ` : ""}{b.area}, {b.city}
+                <br />
+                <a href={b.lat != null ? `https://maps.google.com/?q=${b.lat},${b.lng}` : `https://maps.google.com/?q=${encodeURIComponent(`${b.address}, ${b.area}, ${b.city}`)}`} target="_blank" rel="noopener">
+                  {b.lat != null ? "📍 Open exact pin in Maps" : "Open in Maps"}
+                </a>
+              </dd>
               <dt>When</dt><dd>{formatDay(b.date)} at {b.startTime}, {b.hours} hours</dd>
               <dt>Plan</dt><dd>{PLANS[plan].label} · est. {plan === "CARE" ? "covered by plan" : inr(estimate(plan, b.hours))}</dd>
-              <dt>Tasks</dt><dd>{b.tasks}</dd>
+              <dt>Notes</dt><dd>{b.tasks || "—"}</dd>
               <dt>Received</dt><dd>{b.createdAt.toLocaleString("en-IN")}</dd>
             </dl>
           </section>
@@ -70,7 +79,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
               <form className="inline" action={assignHelper.bind(null, b.id)}>
                 <select name="helperId" defaultValue={b.helperId ?? ""} aria-label="Assign helper">
                   <option value="">Not assigned</option>
-                  {helpers.map((h) => <option key={h.id} value={h.id}>{h.name} · {h.area}{h.verified ? " ✓" : ""}</option>)}
+                  {helpers.map((h) => <option key={h.id} value={h.id}>{h.name} · {h.area}{h.verified ? " ✓" : ""}{h.skills ? ` · ${serviceGroups(parseServices(h.skills)).join(", ")}` : ""}</option>)}
                 </select>
                 <button className="btn ghost small" type="submit">Save</button>
               </form>

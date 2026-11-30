@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PLAN_IDS } from "./pricing";
+import { isServiceId, SERVICE_IDS } from "./services";
 
 const phone = z
   .string()
@@ -13,6 +14,15 @@ export const bookingSchema = z.object({
   customerPhone: phone,
   forWhom: text(120, "Tell us who the help is for."),
   area: text(80, "Enter the area, so we can find a nearby helper."),
+  address: z.string().trim().min(10, "Enter the full address: house or flat number, street and a landmark.").max(300),
+  lat: z.coerce.number().min(-90).max(90).optional().nullable(),
+  lng: z.coerce.number().min(-180).max(180).optional().nullable(),
+  services: z
+    .array(z.string())
+    .default([])
+    .transform((ids) => [...new Set(ids.filter(isServiceId))])
+    .refine((ids) => ids.length > 0, "Pick at least one kind of help."),
+  preferredHelperId: z.string().max(40).optional().nullable(),
   plan: z.enum(PLAN_IDS as [string, ...string[]]),
   date: z
     .string()
@@ -20,7 +30,7 @@ export const bookingSchema = z.object({
     .refine((d) => d >= new Date(Date.now() - 864e5).toISOString().slice(0, 10), "Pick today or a later date."),
   startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pick a start time."),
   hours: z.coerce.number().min(2, "The minimum booking is 2 hours.").max(10),
-  tasks: text(2000, "List at least one task or stop."),
+  tasks: z.string().trim().max(2000).default(""), // optional now that services are picked
   // Honeypot: real people leave this empty.
   website: z.string().max(0).optional(),
 });
@@ -33,6 +43,7 @@ export const helperSchema = z.object({
   hasBike: z.boolean().default(false),
   availability: z.enum(["Mornings", "Afternoons", "Full day", "Weekends only"]),
   about: z.string().trim().max(2000).default(""),
+  skills: z.array(z.enum(SERVICE_IDS as [string, ...string[]])).default([]),
   website: z.string().max(0).optional(),
 });
 

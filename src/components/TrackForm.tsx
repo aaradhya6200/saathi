@@ -10,12 +10,14 @@ type Tracked = {
   status: Status;
   forWhom: string;
   area: string;
+  address: string;
+  services: string[];
   date: string;
   startTime: string;
   hours: number;
   plan: PlanId;
   tasks: string;
-  helper: { name: string; verified: boolean } | null;
+  helper: { name: string; verified: boolean; workTypes: string[]; languages: string } | null;
   bill: { minutesUsed: number; timeCharge: number; purchases: number; paid: boolean } | null;
   events: { at: string; message: string }[];
 };
@@ -70,11 +72,22 @@ export function TrackForm({ initialCode }: { initialCode: string }) {
             <span className={`status s-${b.status}`}>{STATUS_LABEL[b.status]}</span>
           </div>
           <dl className="kv">
-            <dt>For</dt><dd>{b.forWhom}, {b.area}</dd>
+            <dt>For</dt><dd>{b.forWhom}</dd>
+            {b.services.length > 0 && <><dt>Coming for</dt><dd>{b.services.join(", ")}</dd></>}
+            <dt>Where</dt><dd>{b.address ? `${b.address}, ${b.area}` : b.area}</dd>
             <dt>When</dt><dd>{formatDay(b.date)} at {b.startTime}, {b.hours} hours</dd>
             <dt>Plan</dt><dd>{PLANS[b.plan].label}</dd>
-            <dt>Helper</dt><dd>{b.helper ? `${b.helper.name}${b.helper.verified ? " · police verified" : ""}` : "Being assigned"}</dd>
-            <dt>Tasks</dt><dd>{b.tasks}</dd>
+            <dt>Your Saathi</dt>
+            <dd>
+              {b.helper ? (
+                <>
+                  <b>{b.helper.name}</b>{b.helper.verified && " · police verified"}
+                  {b.helper.workTypes.length > 0 && <> · {b.helper.workTypes.join(", ")}</>}
+                  {b.helper.languages && <><br /><span className="muted">Speaks {b.helper.languages}</span></>}
+                </>
+              ) : "Being assigned"}
+            </dd>
+            {b.tasks && <><dt>Notes</dt><dd>{b.tasks}</dd></>}
             {b.bill && (
               <>
                 <dt>Time used</dt><dd>{Math.floor(b.bill.minutesUsed / 60)} h {b.bill.minutesUsed % 60} m · {inr(b.bill.timeCharge)}</dd>

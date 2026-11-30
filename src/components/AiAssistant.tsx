@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { estimate, inr } from "@/lib/pricing";
 import { SERVICES, SERVICE_IDS, type ServiceId } from "@/lib/services";
 
-type Helper = { name: string; area: string; languages: string; verified: boolean; reasons: string[] };
+type Helper = { id: string; name: string; area: string; languages: string; verified: boolean; workTypes: string[]; reasons: string[] };
 type Suggestion = {
   heard: string;
   language: string;
@@ -137,16 +137,13 @@ export function AiAssistant() {
 
   function book() {
     if (!result) return;
-    const lines = [
-      chosen.length ? `Services: ${chosen.map((id) => SERVICES[id].label).join(", ")}` : "",
-      result.tasks,
-      helper ? `Preferred Saathi: ${helper}` : "",
-    ].filter(Boolean);
     const q = new URLSearchParams({
+      services: chosen.join(","),
       date: timing.date,
       startTime: timing.startTime,
       hours: String(timing.hours),
-      tasks: lines.join("\n"),
+      tasks: result.tasks,
+      ...(helper ? { helper } : {}),
       ...(result.area ? { area: result.area } : {}),
       ...(result.forWhom ? { forWhom: result.forWhom } : {}),
     });
@@ -249,11 +246,12 @@ export function AiAssistant() {
               <h4>Recommended Saathis</h4>
               <div className="ai-helpers">
                 {result.helpers.map((h, i) => (
-                  <label key={h.name + i} className={`ai-helper${helper === h.name ? " on" : ""}`}>
-                    <input type="radio" name="ai-helper" checked={helper === h.name} onChange={() => setHelper(h.name)} />
+                  <label key={h.id} className={`ai-helper${helper === h.id ? " on" : ""}`}>
+                    <input type="radio" name="ai-helper" checked={helper === h.id} onChange={() => setHelper(h.id)} />
                     <span className="avatar" aria-hidden="true">{h.name[0]}</span>
                     <span>
                       <b>{h.name}</b>{i === 0 && <span className="pill">Best match</span>}
+                      {h.workTypes.length > 0 && <span className="saathi-tags">{h.workTypes.map((w) => <span key={w} className="tag">{w}</span>)}</span>}
                       <span className="muted small">{h.reasons.join(" · ") || h.area}</span>
                     </span>
                   </label>

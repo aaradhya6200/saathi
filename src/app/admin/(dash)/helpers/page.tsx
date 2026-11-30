@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { HELPER_STATUSES, type HelperStatus } from "@/lib/booking";
-import { setHelperStatus, setHelperVerified } from "../../actions";
+import { parseServices, SERVICE_GROUPS, SERVICE_IDS, SERVICES } from "@/lib/services";
+import { setHelperSkills, setHelperStatus, setHelperVerified } from "../../actions";
 
 const LABEL: Record<HelperStatus, string> = {
   APPLIED: "Applied",
@@ -43,6 +44,24 @@ export default async function Helpers({ searchParams }: { searchParams: Promise<
                     {h.availability} · {h.hasBike ? "Has two-wheeler" : "No two-wheeler"}
                     {h.languages && <><br /><span className="muted">{h.languages}</span></>}
                     {h.about && <><br /><span className="muted">{h.about}</span></>}
+                    <details className="skills-edit">
+                      <summary>
+                        Work types: {h.skills ? <b>{parseServices(h.skills).map((id) => SERVICES[id].label).join(", ")}</b> : <span className="muted">none set (tap to add)</span>}
+                      </summary>
+                      <form action={setHelperSkills.bind(null, h.id)}>
+                        {SERVICE_GROUPS.map((g) => (
+                          <fieldset key={g}>
+                            <legend>{g}</legend>
+                            {SERVICE_IDS.filter((id) => SERVICES[id].group === g).map((id) => (
+                              <label key={id} className="check">
+                                <input type="checkbox" name="skills" value={id} defaultChecked={parseServices(h.skills).includes(id)} /> {SERVICES[id].label}
+                              </label>
+                            ))}
+                          </fieldset>
+                        ))}
+                        <button className="btn ghost small" type="submit">Save work types</button>
+                      </form>
+                    </details>
                     <br /><span className="muted">Applied {h.createdAt.toLocaleDateString("en-IN")}</span>
                   </td>
                   <td className="num">{h._count.bookings}</td>

@@ -31,8 +31,9 @@ export async function POST(req: Request) {
       hasBike: h.hasBike,
       availability: h.availability,
       about: h.about,
+      skills: h.skills.join(","),
     },
   });
-  await notifyTeam(`New helper application: ${h.name} (${h.phone}), ${h.area}, ${h.availability}.`);
+  await notifyTeam(`New helper application: ${h.name} (${h.phone}), ${h.area}, ${h.availability}. Work: ${h.skills.join(", ") || "not given"}.`);
   return NextResponse.json({ ok: true }, { status: 201 });
 }

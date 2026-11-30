@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { AiAssistant } from "@/components/AiAssistant";
 import { BookingForm, type BookingPrefill } from "@/components/BookingForm";
 import { PLAN_IDS, type PlanId } from "@/lib/pricing";
+import { parseServices } from "@/lib/services";
 
 export const metadata: Metadata = { title: "Book a Saathi" };
 
-type Params = { plan?: string; date?: string; startTime?: string; hours?: string; tasks?: string; area?: string; forWhom?: string };
+type Params = { plan?: string; date?: string; startTime?: string; hours?: string; tasks?: string; area?: string; forWhom?: string; services?: string; helper?: string };
 
 export default async function BookPage({ searchParams }: { searchParams: Promise<Params> }) {
   const { plan, ...q } = await searchParams;
@@ -19,6 +20,8 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
     ...(q.tasks ? { tasks: q.tasks.slice(0, 2000) } : {}),
     ...(q.area ? { area: q.area.slice(0, 80) } : {}),
     ...(q.forWhom ? { forWhom: q.forWhom.slice(0, 120) } : {}),
+    ...(parseServices(q.services).length ? { services: parseServices(q.services) } : {}),
+    ...(q.helper && /^[a-z0-9]{10,40}$/.test(q.helper) ? { preferredHelperId: q.helper } : {}),
   };
   const fromAi = Object.keys(prefill).length > 0;
 
@@ -31,7 +34,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
             <h1>Book a Saathi</h1>
             <p className="lead">
               {fromAi
-                ? "We’ve filled in what you told us. Add your name and number, check the details and send."
+                ? "We’ve filled in what you told us. Add your name, number and full address, check the details and send."
                 : "Tell us what needs doing. We confirm your helper and time on WhatsApp."}
             </p>
           </div>

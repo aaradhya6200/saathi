@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { db } from "./db";
+import { matchHelpers } from "./matching";
 import { SERVICES, SERVICE_IDS, type ServiceId } from "./services";
 
 // Open-source models through any OpenAI-compatible endpoint.
@@ -106,6 +106,9 @@ Timing rules:
 - Never suggest a time in the past. If today's time has passed or is less than 1 hour away, pick the next practical slot and say why in timingNote.
 - hours: sum the usual hours of the chosen services, at least 2, at most 10, adjusted if the customer says how long.
 - For vague cleaning requests ("saaf safai"), suggest HOUSE_CLEANING and add BATHROOM_CLEANING / KITCHEN_CLEANING only if mentioned or clearly implied.
+- "ration", "kirana", "sabzi", "grocery" → RATION_GROCERY. If the customer wants the helper to come WITH them ("saath chalo", "mere saath", "go together", "carry the bags") → SHOP_TOGETHER (and RATION_GROCERY if it is ration).
+- Someone to sit with, talk to or look after an elder → COMPANY; a walk → WALK_TOGETHER; temple, relatives, park, a day out → OUTING.
+- Waiting at home for a plumber, electrician, delivery → HOME_PRESENCE.
 
 Reply with JSON only, in this shape:
 {"language": "<customer's language>",
@@ -188,50 +191,13 @@ function nowInIndiaAt(d: Date) {
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
-export type HelperPick = { name: string; area: string; languages: string; verified: boolean; reasons: string[] };
+export type HelperPick = { id: string; name: string; area: string; languages: string; verified: boolean; workTypes: string[]; reasons: string[] };
 
-/**
- * Rank active helpers for the request: same area, speaks the customer's language,
- * has done this kind of work, available at that time of day, not already busy.
- * Only the first name is returned, never the phone number.
- */
-export async function recommendHelpers(s: Pick<Suggestion, "services" | "date" | "startTime" | "area" | "language">): Promise<HelperPick[]> {
-  const helpers = await db.helper.findMany({
-    where: { status: "ACTIVE" },
-    include: {
-      bookings: {
-        where: { date: new Date(s.date + "T00:00:00Z"), status: { in: ["REQUESTED", "CONFIRMED", "IN_PROGRESS"] } },
-        select: { id: true },
-      },
-    },
-  });
-
-  const hour = Number(s.startTime.slice(0, 2));
-  const weekend = [0, 6].includes(new Date(s.date + "T00:00:00Z").getUTCDay());
-  const keywords = new Set(s.services.flatMap((x) => SERVICES[x.id].keywords));
-  const area = s.area?.toLowerCase() ?? "";
-  const lang = s.language.toLowerCase();
-
-  return helpers
-    .map((h) => {
-      let score = 0;
-      const reasons: string[] = [];
-      if (h.verified) { score += 3; reasons.push("Police verified"); }
-      if (area && (h.area.toLowerCase().includes(area) || area.includes(h.area.toLowerCase()))) { score += 4; reasons.push(`Lives in ${h.area}`); }
-      if (lang && !lang.startsWith("english") && h.languages.toLowerCase().includes(lang.split(/[\s/(]/)[0])) { score += 2; reasons.push(`Speaks ${s.language}`); }
-      const about = h.about.toLowerCase();
-      if ([...keywords].some((k) => about.includes(k))) { score += 3; reasons.push("Has done this kind of work"); }
-      const fits =
-        h.availability === "Full day" ||
-        (h.availability === "Mornings" && hour < 12) ||
-        (h.availability === "Afternoons" && hour >= 12) ||
-        (h.availability === "Weekends only" && weekend);
-      if (fits) { score += 2; reasons.push(`Available ${h.availability.toLowerCase()}`); } else score -= 3;
-      if (h.bookings.length === 0) { score += 1; reasons.push("Free that day"); } else score -= h.bookings.length;
-      if (s.services.some((x) => x.id === "ERRANDS" || x.id === "MEDICINES_DOCTOR") && h.hasBike) { score += 1; reasons.push("Has a bike"); }
-      return { score, pick: { name: h.name.split(" ")[0], area: h.area, languages: h.languages, verified: h.verified, reasons } };
-    })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
-    .map((x) => x.pick);
+/** Best helpers for the suggestion. Before booking, only first names are shown. */
+export async function recommendHelpers(s: Pick<Suggestion, "services" | "date" | "startTime" | "hours" | "area" | "language">): Promise<HelperPick[]> {
+  const matches = await matchHelpers({ ...s, services: s.services.map((x) => x.id) });
+  return matches.map((m) => ({
+    id: m.id, name: m.name.split(" ")[0], area: m.area, languages: m.languages,
+    verified: m.verified, workTypes: m.workTypes, reasons: m.reasons,
+  }));
 }
