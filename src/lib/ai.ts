@@ -109,6 +109,10 @@ Timing rules:
 - "ration", "kirana", "sabzi", "grocery" → RATION_GROCERY. If the customer wants the helper to come WITH them ("saath chalo", "mere saath", "go together", "carry the bags") → SHOP_TOGETHER (and RATION_GROCERY if it is ration).
 - Someone to sit with, talk to or look after an elder → COMPANY; a walk → WALK_TOGETHER; temple, relatives, park, a day out → OUTING.
 - Waiting at home for a plumber, electrician, delivery → HOME_PRESENCE.
+- Pick EVERY service the request needs, not just one. Multi-stop requests are common.
+- Hospital or clinic (Apollo, Yashoda, KIMS, Care, any "hospital"), doctor, check-up, tests, reports, scans, medicines, pharmacy → MEDICINES_DOCTOR (at least 3 hours: travel + waiting in queues). Add COMPANY only if they also want someone to stay with the person.
+- Bank, pension, ATM, cash withdrawal, bills, post office, government office, passport, Aadhaar → PAPERWORK.
+- Vegetables, sabzi, mandi, market → RATION_GROCERY (plus SHOP_TOGETHER if the helper goes with the person).
 
 Reply with JSON only, in this shape:
 {"language": "<customer's language>",
