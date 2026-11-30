@@ -45,7 +45,9 @@ function addDays(date: string, n: number) {
 const welcome = (name: string) =>
   `Namaste ${name.split(" ")[0]}! 🙏 I'm *Saathi*.\n\n` +
   `Tell me what you need, in any language. Type it or send a 🎤 voice note. For example:\n\n` +
-  `• _Aaj raat ko saaf safai karwana hai_\n• _Kal Amma ke saath ration lene jaana hai_\n• _Saturday ko Papa ko doctor ke paas le jaana hai_`;
+  `• _Aaj raat ko saaf safai karwana hai_\n• _Kal Amma ke saath ration lene jaana hai_\n• _Saturday ko Papa ko doctor ke paas le jaana hai_\n` +
+  `• _I need my house and bathroom cleaned this evening_\n• _Can someone wash my car tomorrow morning?_\n` +
+  `• _Please take my mother to the hospital on Saturday at 10 am_\n• _I need help with grocery shopping this Sunday_`;
 
 function summary(d: SessionData) {
   const labels = serviceLabels(d.services ?? []);
@@ -126,7 +128,7 @@ async function understandAndSuggest(msg: Incoming, s: Session, said: string) {
   if (!out.services.length) {
     await send(msg.from, {
       type: "text",
-      text: `${out.reply || "Sorry, I didn't understand that."}\n\nTell me what you need, for example _ghar ki safai_, _ration shopping_ or _doctor visit_.`,
+      text: `${out.reply || "Sorry, I didn't understand that."}\n\nTell me what you need, for example _ghar ki safai_, _ration shopping_, _house cleaning tomorrow_ or _doctor visit on Saturday_.`,
     });
     return;
   }
