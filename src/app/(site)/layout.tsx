@@ -44,6 +44,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             <Link href="/#pricing">Pricing</Link>
             <Link href="/join">Become a helper</Link>
             <Link href="/#faq">FAQ</Link>
+            <Link href="/privacy">Privacy</Link>
             <Link href="/app">Get the app</Link>
           </nav>
           <p>© {new Date().getFullYear()} Saathi</p>
